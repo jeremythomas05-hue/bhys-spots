@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+<title>BHYS · spots left</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Spline+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  /* ---- tweak these two to taste ---- */
+  :root {
+    --sand:   #efe7da;
+    --sand-2: #e6dccb;
+    --ink:    #2c2620;
+    --muted:  #897f6e;
+    --line:   #d8cdb9;
+    --roomy:  #4f8a5b;
+    --filling:#c98a2b;
+    --full:   #b0463a;
+    --card:   #f8f3ea;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Spline Sans", system-ui, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(120% 80% at 50% -10%, #fbf7ef 0%, var(--sand) 55%, var(--sand-2) 100%) fixed;
+    min-height: 100vh;
+    padding: 28px 18px 64px;
+    max-width: 560px; margin: 0 auto;
+  }
+  header { text-align: center; margin-bottom: 26px; }
+  header .kicker {
+    font-size: 12px; letter-spacing: .28em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 6px;
+  }
+  header h1 {
+    font-family: "Fraunces", serif; font-weight: 800; font-size: 34px;
+    line-height: 1.05; letter-spacing: -.01em;
+  }
+  header .sub { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  .day-label {
+    font-family: "Fraunces", serif; font-weight: 600; font-size: 15px;
+    letter-spacing: .02em; color: var(--muted);
+    margin: 26px 4px 10px; display: flex; align-items: baseline; gap: 8px;
+  }
+  .day-label::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 16px 14px;
+    margin-bottom: 12px;
+    display: grid; grid-template-columns: 1fr auto; align-items: center;
+    gap: 4px 14px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.02), 0 8px 20px -16px rgba(60,45,20,.35);
+  }
+  .card .time {
+    font-family: "Fraunces", serif; font-weight: 600; font-size: 22px;
+    letter-spacing: -.01em;
+  }
+  .card .name { grid-column: 1; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .count { grid-column: 2; grid-row: 1 / span 2; text-align: right; }
+  .count .n { font-family: "Fraunces", serif; font-weight: 800; font-size: 30px; line-height: 1; }
+  .count .lbl { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 3px; }
+
+  .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: #e8dfce; overflow: hidden; margin-top: 12px; }
+  .bar > span { display: block; height: 100%; border-radius: 99px; transition: width .5s ease; }
+
+  .roomy   .n, .roomy   .time { color: var(--ink); }
+  .roomy   .bar > span { background: var(--roomy); }
+  .filling .n { color: var(--filling); } .filling .bar > span { background: var(--filling); }
+  .full    .n { color: var(--full); }    .full    .bar > span { background: var(--full); }
+
+  .pill { grid-column:2; grid-row:1/span2; text-align:right; }
+  .pill .tag {
+    display:inline-block; font-size:12px; font-weight:600; letter-spacing:.04em;
+    padding:6px 12px; border-radius:99px; background:#e4ddcd; color:var(--muted);
+  }
+  .full .tag { background: #f3dcd7; color: var(--full); }
+
+  .state { text-align: center; color: var(--muted); padding: 40px 10px; font-size: 14px; line-height: 1.6; }
+  .state.err { color: var(--full); }
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 22px; }
+  button.refresh {
+    display: block; margin: 18px auto 0; border: 1px solid var(--line);
+    background: var(--card); color: var(--ink); font: inherit; font-size: 13px;
+    padding: 10px 22px; border-radius: 99px; cursor: pointer;
+  }
+  button.refresh:active { transform: translateY(1px); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="kicker">Baulkham Hills Yoga</div>
+    <h1>Spots left</h1>
+    <div class="sub" id="sub">checking the timetable…</div>
+  </header>
+
+  <main id="list"><div class="state">Loading…</div></main>
+  <button class="refresh" onclick="load()">Refresh</button>
+  <div class="foot" id="foot"></div>
+
+<script>
+  // ---- tweak these to taste ----------------------------------------------
+  // Typical class capacity, used only to draw the fullness bar (Acuity gives us
+  // spots LEFT, not the total). Adjust to your studio's real mat count.
+  const CAPACITY = 20;
+
+  // Optional: put friendly names against the appointment-type IDs so cards read
+  // "Morning General" instead of just a time. Fill in as you learn which is which.
+  const CLASS_NAMES = {
+    15893166: "",
+    90763257: "",
+    15893224: "",
+    15893263: "",
+  };
+  // ------------------------------------------------------------------------
+
+  const fmtTime = iso => new Date(iso).toLocaleTimeString("en-AU",
+    { hour: "numeric", minute: "2-digit", hour12: true }).replace(":00", "");
+  const fmtDay = iso => {
+    const d = new Date(iso), t = new Date(), tm = new Date(); tm.setDate(t.getDate()+1);
+    const same = (a,b) => a.toDateString() === b.toDateString();
+    if (same(d,t))  return "Today";
+    if (same(d,tm)) return "Tomorrow";
+    return d.toLocaleDateString("en-AU", { weekday:"long", day:"numeric", month:"long" });
+  };
+  const tier = left =>
+    left <= 0 ? "full" : left <= 3 ? "full" : left <= 7 ? "filling" : "roomy";
+
+  async function load() {
+    const list = document.getElementById("list");
+    list.innerHTML = '<div class="state">Loading…</div>';
+    try {
+      const res = await fetch("/.netlify/functions/availability", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error || ("status " + res.status));
+      render(data.classes || []);
+      document.getElementById("sub").textContent =
+        (data.classes?.length || 0) + " upcoming classes";
+      const modeNote = data.mode === "bare" ? " · no login needed"
+        : data.mode === "fallback-link" ? " · via saved link" : "";
+      document.getElementById("foot").textContent =
+        "updated " + new Date(data.fetchedAt).toLocaleTimeString("en-AU",
+          { hour:"numeric", minute:"2-digit" }) + modeNote;
+    } catch (e) {
+      list.innerHTML = '<div class="state err">Couldn\u2019t load availability.<br>'
+        + escapeHtml(e.message) + '</div>';
+      document.getElementById("sub").textContent = "";
+    }
+  }
+
+  function render(classes) {
+    const list = document.getElementById("list");
+    if (!classes.length) { list.innerHTML = '<div class="state">No classes found.</div>'; return; }
+    let html = "", lastDay = "";
+    for (const c of classes) {
+      const day = fmtDay(c.time);
+      if (day !== lastDay) { html += '<div class="day-label">'+day+'</div>'; lastDay = day; }
+      const left = c.slotsAvailable;
+      const t = tier(left);
+      const name = CLASS_NAMES[c.appointmentTypeId] || "";
+      const pct = Math.max(0, Math.min(100, 100 - (left / CAPACITY) * 100));
+      html += '<div class="card '+t+'">'
+        + '<div class="time">'+fmtTime(c.time)+'</div>'
+        + (name ? '<div class="name">'+escapeHtml(name)+'</div>' : '')
+        + (left <= 0
+            ? '<div class="pill"><span class="tag">Full</span></div>'
+            : '<div class="count"><span class="n">'+left+'</span><span class="lbl">left</span></div>')
+        + '<div class="bar"><span style="width:'+pct+'%"></span></div>'
+        + '</div>';
+    }
+    list.innerHTML = html;
+  }
+
+  const escapeHtml = s => String(s).replace(/[&<>"]/g, c =>
+    ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;" }[c]));
+
+  load();
+</script>
+</body>
+</html>
